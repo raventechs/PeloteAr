@@ -1,11 +1,11 @@
 <!--
   ARCHIVO: index.html (PeloteAR)
-  VERSIÓN: v2.6
+  VERSIÓN: v2.7
   FECHA: 14/11/2026
   CHANGELOG:
+  - v2.7 (14/11/2026): 'Últimos 7 días' real (reservas+ventas de los 6 días previos + hoy, por predio) y '% vs ayer' real; antes era hoy x 3,2 (estimado).
   - v2.6 (14/11/2026): ESTÁNDAR SUCURSALES + PLUS. Los predios ahora se guardan (antes se perdían al recargar), se pueden nombrar, y cada predio tiene su propia caja, resumen, cierres y ventas de buffet. «Todos» pasa a ser el Plus «Panel del dueño» (candado + WhatsApp sin Plus; panel con total y detalle por predio con Plus; lo activa el admin con un botón). Módulo nuevo de Gastos (versión Full) con «Te queda» en Caja y en el resumen. Los módulos Buffet y Gastos se pueden apagar (versión Base) y se recuerdan al recargar. Datos existentes sin cambios: lo anterior queda como Predio 1.
   PENDIENTE:
-  - Reglas Firestore v3 (permiten panelDueno en usuarios): pegarlas antes de activar el Plus a un cliente
   - Probar el Plus con una cuenta real
 -->
 <!DOCTYPE html>
@@ -1583,7 +1583,7 @@ var __rtPWA = (function() {
         <div class="stat-card b">
           <div class="stat-label">Esta semana</div>
           <div class="stat-value" id="stat-semana">$0</div>
-          <div class="stat-delta delta-neu">acumulado</div>
+          <div class="stat-delta delta-neu">últimos 7 días</div>
         </div>
         <div class="stat-card a">
           <div class="stat-label">Reservas hoy</div>
@@ -2441,6 +2441,12 @@ async function apiGet(path) {
       var s2 = await r.collection('ventas').where('fecha', '==', f2).get();
       return s2.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
     }
+    if (path.indexOf('/semana/') === 0) {
+      var rg = path.slice(8).split('_'); /* /semana/<desde>_<hasta>: reservas y ventas de esos días (hasta excluido) */
+      var sa = await r.collection('reservas').where('fecha', '>=', rg[0]).where('fecha', '<', rg[1]).get();
+      var sb = await r.collection('ventas').where('fecha', '>=', rg[0]).where('fecha', '<', rg[1]).get();
+      return { reservas: sa.docs.map(function (x) { return x.data(); }), ventas: sb.docs.map(function (x) { return x.data(); }) };
+    }
     if (path.indexOf('/gastos/') === 0) {
       var s4 = await r.collection('gastos').where('fecha', '==', path.slice(8)).get();
       return s4.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
@@ -2547,6 +2553,7 @@ const STATE = {
   ],
   ventasBuffet: [],
   gastos: [],
+  semanaPrev: { reservas: [], ventas: [] },
   carrito: {},
   historialCierres: [],
   config: {
@@ -2633,6 +2640,8 @@ async function initApp() {
       STATE.ventasBuffet = ventas;
       updateDashboard();
     }
+    const prev = await apiGet('/semana/' + fechaMenos(6) + '_' + hoy());
+    if (prev) { STATE.semanaPrev = prev; updateDashboard(); }
     const gastosHoy = await apiGet('/gastos/' + hoy());
     if (gastosHoy && gastosHoy.length) { STATE.gastos = gastosHoy; try { actualizarVistaCaja(); } catch (_) {} }
   } catch(e) {
@@ -2693,6 +2702,12 @@ function enPredio(item, pid) { return pid === 0 || predioDe(item) === pid; }
 function nombrePredio(pid) { const p = STATE.predios.find(p => p.id === pid); return p ? p.nombre : 'Predio ' + pid; }
 function predioParaGuardar() { return STATE.predioActivo === 0 ? 1 : STATE.predioActivo; }
 function featOn(k) { return !STATE.config.features || STATE.config.features[k] !== false; }
+function fechaMenos(dias) { const d = new Date(); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); }
+function totalPrevio(pid, desde, hasta) {
+  const rs = STATE.semanaPrev.reservas.filter(r => r.fecha >= desde && r.fecha < hasta && enPredio(r, pid));
+  const vs = STATE.semanaPrev.ventas.filter(v => v.fecha >= desde && v.fecha < hasta && enPredio(v, pid));
+  return rs.reduce((a, r) => a + (r.precio || 0), 0) + vs.reduce((a, v) => a + (v.total || 0), 0);
+}
 function totalPredio(pid, fecha) {
   const rs = STATE.reservas.filter(r => r.fecha === fecha && enPredio(r, pid));
   const vs = STATE.ventasBuffet.filter(v => v.fecha === fecha && enPredio(v, pid));
@@ -2783,7 +2798,14 @@ function updateDashboard() {
   const totalHoy = totalCanchas + totalBuffet;
 
   document.getElementById('stat-hoy').textContent = formatPeso(totalHoy);
-  document.getElementById('stat-semana').textContent = formatPeso(totalHoy * 3.2);
+  const semana = totalHoy + totalPrevio(STATE.predioActivo, fechaMenos(6), fechaHoy);
+  document.getElementById('stat-semana').textContent = formatPeso(semana);
+  const ayer = totalPrevio(STATE.predioActivo, fechaMenos(1), fechaHoy);
+  const dEl = document.getElementById('stat-hoy-delta');
+  if (dEl) {
+    if (ayer > 0) { const pct = Math.round((totalHoy - ayer) * 100 / ayer); dEl.textContent = (pct >= 0 ? '+' : '') + pct + '% vs ayer'; dEl.className = 'stat-delta ' + (pct >= 0 ? 'delta-up' : 'delta-down'); }
+    else { dEl.textContent = 'sin datos de ayer'; dEl.className = 'stat-delta delta-neu'; }
+  }
   document.getElementById('stat-reservas').textContent = reservasHoy.length;
 
   const canchasVista = getCanchasFiltradas();

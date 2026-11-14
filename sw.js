@@ -1,5 +1,5 @@
 /* Service Worker — PeloteAR | RavenTechs | 02/08/2026 */
-var CACHE = 'pelotear-pwa-v3';
+var CACHE = 'pelotear-pwa-v4';
 var SHELL = ['/', '/index.html', '/manifest.json'];
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(CACHE).then(function(c) {
