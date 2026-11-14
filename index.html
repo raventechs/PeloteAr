@@ -1,3 +1,13 @@
+<!--
+  ARCHIVO: index.html (PeloteAR)
+  VERSIÓN: v2.6
+  FECHA: 14/11/2026
+  CHANGELOG:
+  - v2.6 (14/11/2026): ESTÁNDAR SUCURSALES + PLUS. Los predios ahora se guardan (antes se perdían al recargar), se pueden nombrar, y cada predio tiene su propia caja, resumen, cierres y ventas de buffet. «Todos» pasa a ser el Plus «Panel del dueño» (candado + WhatsApp sin Plus; panel con total y detalle por predio con Plus; lo activa el admin con un botón). Módulo nuevo de Gastos (versión Full) con «Te queda» en Caja y en el resumen. Los módulos Buffet y Gastos se pueden apagar (versión Base) y se recuerdan al recargar. Datos existentes sin cambios: lo anterior queda como Predio 1.
+  PENDIENTE:
+  - Reglas Firestore v3 (permiten panelDueno en usuarios): pegarlas antes de activar el Plus a un cliente
+  - Probar el Plus con una cuenta real
+-->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1562,6 +1572,7 @@ var __rtPWA = (function() {
       <div id="rtChecklist"></div>
 
       <div class="predio-selector" id="dash-predio-selector"></div>
+      <div id="dueno-panel"></div>
 
       <div class="stats-grid">
         <div class="stat-card g">
@@ -1742,6 +1753,15 @@ var __rtPWA = (function() {
         </div>
       </div>
 
+      <!-- NOMBRES DE PREDIOS (solo con 2 o más) -->
+      <div class="config-section" id="predios-nombres-sec" style="display:none">
+        <div class="config-title">🏟️ Nombres de tus predios</div>
+        <div class="card"><div class="card-body">
+          <div id="predios-nombres"></div>
+          <button class="btn btn-primary" onclick="guardarNombresPredios()">Guardar nombres</button>
+        </div></div>
+      </div>
+
       <!-- MODO PRÁCTICA -->
       <div class="config-section">
         <div class="config-title">🎓 Modo Práctica</div>
@@ -1805,6 +1825,14 @@ var __rtPWA = (function() {
             <span style="font-size:15px;font-weight:700">Total del día</span>
             <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--green)" id="caja-total-dia">$0</span>
           </div>
+          <div class="card-row" id="caja-gastos-row" style="display:none">
+            <span style="color:var(--text2);font-size:14px">💸 Gastos</span>
+            <span class="caja-val" style="color:var(--red)" id="caja-gastos-val">$0</span>
+          </div>
+          <div class="card-row" id="caja-neto-row" style="display:none">
+            <span style="font-size:15px;font-weight:700">Te queda</span>
+            <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--green)" id="caja-neto-val">$0</span>
+          </div>
         </div>
       </div>
 
@@ -1829,6 +1857,13 @@ var __rtPWA = (function() {
             <span class="caja-val" id="caja-mp-otras">$0</span>
           </div>
         </div>
+      </div>
+
+      <!-- GASTOS (versión Full) -->
+      <div id="gastos-sec">
+        <div class="section-title">Gastos del día</div>
+        <div class="card" style="margin:0 16px 12px"><div class="card-body" id="gastos-lista"></div></div>
+        <div style="padding:0 16px 20px"><button class="btn btn-secondary" onclick="abrirGasto()">💸 Cargar un gasto</button></div>
       </div>
 
       <!-- BOTÓN CIERRE -->
@@ -2107,6 +2142,32 @@ var __rtPWA = (function() {
   </div>
 </div>
 
+<!-- MODAL GASTO (versión Full) -->
+<div class="modal-overlay" id="modal-gasto">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Cargar un gasto</div>
+    <div class="modal-sub">Anotá en qué gastaste y la app te dice cuánto te queda</div>
+    <div class="form-group"><label class="form-label">¿En qué gastaste?</label><input class="form-input" type="text" placeholder="Ej: Reposición de bebidas" id="gasto-concepto"></div>
+    <div class="form-group"><label class="form-label">Proveedor (opcional)</label><input class="form-input" type="text" placeholder="Ej: Distribuidora Norte" id="gasto-proveedor"></div>
+    <div class="form-group"><label class="form-label">Monto</label><input class="form-input" type="number" placeholder="0" id="gasto-monto"></div>
+    <button class="btn btn-primary" onclick="guardarGasto()">Guardar gasto</button>
+    <div style="margin-top:10px"><button class="btn btn-secondary" onclick="closeModal('modal-gasto')">Cancelar</button></div>
+  </div>
+</div>
+
+<!-- MODAL PLUS: PANEL DEL DUEÑO BLOQUEADO -->
+<div class="modal-overlay" id="modal-dueno-lock">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;font-size:44px;margin-bottom:6px">🔒</div>
+    <div class="modal-title" style="text-align:center">Panel del dueño</div>
+    <div class="modal-sub" style="text-align:center">Mirá todos tus predios juntos: total del día y detalle de cada uno, sin llamar a nadie. Es un servicio adicional.</div>
+    <a class="btn btn-wa" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/5491136547592?text=Hola%20RavenTechs%2C%20quiero%20el%20Panel%20del%20due%C3%B1o%20de%20PeloteAR">📲 Pedirlo por WhatsApp</a>
+    <div style="margin-top:10px"><button class="btn btn-secondary" onclick="closeModal('modal-dueno-lock')">Cerrar</button></div>
+  </div>
+</div>
+
 <!-- MODAL PERFIL -->
 <div class="modal-overlay" id="modal-perfil">
   <div class="modal">
@@ -2262,7 +2323,14 @@ var __rtPWA = (function() {
               <div class="sw-name">Buffet / cantina</div>
               <div class="sw-desc">Activa el módulo de ventas</div>
             </div>
-            <label class="toggle"><input type="checkbox" checked onchange="toggleFeature('buffet', this.checked)"><span class="toggle-slider"></span></label>
+            <label class="toggle"><input type="checkbox" checked id="sw-buffet" onchange="toggleFeature('buffet', this.checked)"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Gastos</div>
+              <div class="sw-desc">Carga de gastos y «Te queda» (versión Full)</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked id="sw-gastos" onchange="toggleFeature('gastos', this.checked)"><span class="toggle-slider"></span></label>
           </div>
           <div class="switch-row">
             <div class="switch-info">
@@ -2373,6 +2441,10 @@ async function apiGet(path) {
       var s2 = await r.collection('ventas').where('fecha', '==', f2).get();
       return s2.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
     }
+    if (path.indexOf('/gastos/') === 0) {
+      var s4 = await r.collection('gastos').where('fecha', '==', path.slice(8)).get();
+      return s4.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
+    }
     if (path === '/cierres') {
       var s3 = await r.collection('cierres').orderBy('timestamp', 'desc').limit(30).get();
       return s3.docs.map(function (x) { return x.data(); }).reverse();
@@ -2387,7 +2459,7 @@ async function apiPost(path, body) {
     var data = _pLimpio(body);
     if (path === '/config') { r.collection('datos').doc('config').set(data, { merge: true }).catch(function (e) { _pErr('postConfig', e); }); return { ok: true }; }
     if (path === '/productos') { r.collection('datos').doc('productos').set({ lista: data.lista || [] }).catch(function (e) { _pErr('postProductos', e); }); return { ok: true }; }
-    var colName = { '/reservas': 'reservas', '/ventas': 'ventas', '/cierres': 'cierres' }[path];
+    var colName = { '/reservas': 'reservas', '/ventas': 'ventas', '/cierres': 'cierres', '/gastos': 'gastos' }[path];
     if (colName) { var ref = r.collection(colName).doc(); ref.set(data).catch(function (e) { _pErr('post' + path, e); }); return { ok: true, id: ref.id }; }
     if (path === '/backup') { r.collection('backups').doc(String(body.fecha)).set(data).catch(function (e) { _pErr('postBackup', e); }); return { ok: true }; }
   } catch (e) { _pErr('apiPost' + path, e); }
@@ -2397,7 +2469,7 @@ async function apiPost(path, body) {
 async function apiDelete(path) {
   var r = _pRef(); if (!r) return false;
   try {
-    var m = path.match(/^\/(reservas|ventas)\/(.+)$/);
+    var m = path.match(/^\/(reservas|ventas|gastos)\/(.+)$/);
     if (m) { await r.collection(m[1]).doc(m[2]).delete(); return true; }
   } catch (e) { _pErr('apiDelete', e); }
   return false;
@@ -2474,6 +2546,7 @@ const STATE = {
     { id: 8, nombre: 'Energizante', precio: 2800, stock: 2, alerta: 4, emoji: '🔋' },
   ],
   ventasBuffet: [],
+  gastos: [],
   carrito: {},
   historialCierres: [],
   config: {
@@ -2527,6 +2600,7 @@ async function initApp() {
     const config = await apiGet('/config');
     if (config && config.nombre) {
       STATE.config = { ...STATE.config, ...config };
+      try { restaurarPredios(); aplicarFeatures(); const a = document.getElementById('sw-buffet'); if (a) a.checked = featOn('buffet'); const b = document.getElementById('sw-gastos'); if (b) b.checked = featOn('gastos'); } catch (e) { console.warn('predios', e); }
       const brand = document.getElementById('brand-tap');
       if (brand) {
         const parts = config.nombre.split(' ');
@@ -2559,6 +2633,8 @@ async function initApp() {
       STATE.ventasBuffet = ventas;
       updateDashboard();
     }
+    const gastosHoy = await apiGet('/gastos/' + hoy());
+    if (gastosHoy && gastosHoy.length) { STATE.gastos = gastosHoy; try { actualizarVistaCaja(); } catch (_) {} }
   } catch(e) {
     // Firebase no disponible, usar datos demo
     console.log('Usando datos demo');
@@ -2590,6 +2666,7 @@ function showPage(id, btn) {
   fab.style.display = ['canchas', 'reservas', 'buffet'].includes(id) ? 'flex' : 'none';
 
   if (id === 'dashboard') rtChkPintar();
+  if (id === 'mas') renderNombresPredios();
   if (id === 'reservas') renderReservas();
   if (id === 'buffet') renderProductos();
   if (id === 'caja') {
@@ -2604,21 +2681,105 @@ function onFabClick() {
   else if (STATE.currentPage === 'canchas') abrirReserva();
 }
 
+/* ── PREDIOS (sucursales): filtro por predio y Plus «Panel del dueño» ──
+   Una reserva pertenece al predio de su cancha; una venta de buffet, un gasto o un cierre llevan predioId (los anteriores, sin campo, son del Predio 1). */
+window.RT_PLUS = false;
+function rtPlus() { return window.RT_PLUS === true || !!(window.rtIsAdmin && window.rtIsAdmin()); }
+function predioDe(item) {
+  if (item && item.canchaId !== undefined) { const c = STATE.canchas.find(c => c.id === item.canchaId); return c ? c.predioId : 1; }
+  return (item && item.predioId) || 1;
+}
+function enPredio(item, pid) { return pid === 0 || predioDe(item) === pid; }
+function nombrePredio(pid) { const p = STATE.predios.find(p => p.id === pid); return p ? p.nombre : 'Predio ' + pid; }
+function predioParaGuardar() { return STATE.predioActivo === 0 ? 1 : STATE.predioActivo; }
+function featOn(k) { return !STATE.config.features || STATE.config.features[k] !== false; }
+function totalPredio(pid, fecha) {
+  const rs = STATE.reservas.filter(r => r.fecha === fecha && enPredio(r, pid));
+  const vs = STATE.ventasBuffet.filter(v => v.fecha === fecha && enPredio(v, pid));
+  return { n: rs.length, total: rs.reduce((a, r) => a + (r.precio || 0), 0) + vs.reduce((a, v) => a + (v.total || 0), 0) };
+}
+function rtDuenoBloqueado() {
+  const m = document.getElementById('modal-dueno-lock'); if (m) m.classList.add('open');
+}
+function renderPanelDueno() {
+  const box = document.getElementById('dueno-panel'); if (!box) return;
+  if (STATE.predioActivo !== 0 || !rtPlus() || STATE.predios.length < 2) { box.innerHTML = ''; return; }
+  const f = hoy(); let totalTodos = 0, filas = '';
+  STATE.predios.forEach(p => {
+    const t = totalPredio(p.id, f); totalTodos += t.total;
+    filas += `<div class="card-row" style="align-items:center"><div><div style="font-weight:700;font-size:15px">🏟️ ${p.nombre}</div><div style="color:var(--text2);font-size:13px">${t.n} reserva${t.n !== 1 ? 's' : ''} · ${formatPeso(t.total)}</div></div><button class="btn btn-secondary btn-sm" onclick="cambiarPredio(${p.id},'dash-predio-selector')">Ver detalle</button></div>`;
+  });
+  box.innerHTML = `<div class="card" style="margin:0 16px 14px"><div class="card-body"><div style="text-align:center;margin-bottom:10px"><div style="color:var(--text2);font-size:13px">📊 Panel del dueño · todos los predios</div><div style="font-family:'DM Mono',monospace;font-size:30px;font-weight:700;color:var(--green)" id="dueno-total">${formatPeso(totalTodos)}</div></div>${filas}</div></div>`;
+}
+function restaurarPredios() {
+  const cfg = STATE.config || {};
+  const n = Math.max(1, Math.min(4, parseInt(cfg.cantPredios || cfg.predios) || 1));
+  const nombres = cfg.prediosNombres || [];
+  STATE.predios = [];
+  for (let i = 1; i <= n; i++) STATE.predios.push({ id: i, nombre: nombres[i - 1] || ('Predio ' + i), direccion: '' });
+  if (STATE.predioActivo !== 0 && !STATE.predios.some(p => p.id === STATE.predioActivo)) STATE.predioActivo = 1;
+  if (n > 1 || cfg.canchasPorPredio || cfg.deporte || cfg.precioDia) {
+    const pd = parseInt(cfg.precioDia) || 15000;
+    generarCanchas(STATE.predios, parseInt(cfg.canchasPorPredio) || 2, cfg.deporte || 'Fútbol 7', pd, Math.round(pd * 1.33));
+  }
+  refrescarSelectoresPredios(); renderNombresPredios();
+}
+function refrescarSelectoresPredios() {
+  renderSelectorPredios('dash-predio-selector', true);
+  renderSelectorPredios('canchas-predio-selector', false);
+  renderSelectorPredios('reservas-predio-selector', false);
+}
+function renderNombresPredios() {
+  const sec = document.getElementById('predios-nombres-sec'), box = document.getElementById('predios-nombres'); if (!sec || !box) return;
+  if (STATE.predios.length < 2) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  box.innerHTML = STATE.predios.map(p => `<div class="form-group"><label class="form-label">Predio ${p.id}</label><input class="form-input" type="text" id="pn-${p.id}" value="${(p.nombre || '').replace(/"/g, '&quot;')}" placeholder="Ej: Centro"></div>`).join('');
+}
+async function guardarNombresPredios() {
+  STATE.predios.forEach(p => { const el = document.getElementById('pn-' + p.id); if (el && el.value.trim()) p.nombre = el.value.trim(); });
+  STATE.config.prediosNombres = STATE.predios.map(p => p.nombre);
+  await apiPost('/config', STATE.config);
+  refrescarSelectoresPredios(); updateDashboard(); renderCanchas(); renderReservas();
+  showToast('Nombres guardados ✅', 'green');
+}
+function aplicarFeatures() {
+  const nb = document.querySelectorAll('.nav-btn')[3]; if (nb) nb.style.display = featOn('buffet') ? 'flex' : 'none';
+  const gs = document.getElementById('gastos-sec'); if (gs) gs.style.display = featOn('gastos') ? '' : 'none';
+  if (!featOn('buffet') && STATE.currentPage === 'buffet') showPage('dashboard', document.querySelectorAll('.nav-btn')[0]);
+  try { actualizarVistaCaja(); } catch (_) {}
+}
+/* ── GASTOS (versión Full) ── */
+function gastosDelDia(pid) { const f = hoy(); return STATE.gastos.filter(g => g.fecha === f && enPredio(g, pid)); }
+function abrirGasto() {
+  ['gasto-concepto', 'gasto-proveedor', 'gasto-monto'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+  openModal('modal-gasto');
+}
+async function guardarGasto() {
+  const concepto = document.getElementById('gasto-concepto').value.trim();
+  const proveedor = document.getElementById('gasto-proveedor').value.trim();
+  const monto = parseInt(document.getElementById('gasto-monto').value) || 0;
+  if (!concepto || monto <= 0) { showToast('Completá en qué gastaste y el monto'); return; }
+  const g = { concepto, proveedor, monto, fecha: hoy(), hora: new Date().toTimeString().slice(0, 5), predioId: predioParaGuardar() };
+  const r = await apiPost('/gastos', g); g.id = (r && r.id) || Date.now();
+  STATE.gastos.push(g);
+  closeModal('modal-gasto'); actualizarVistaCaja(); showToast('Gasto guardado ✅', 'green');
+}
+async function borrarGasto(id) {
+  if (!confirm('¿Borrar este gasto?')) return;
+  STATE.gastos = STATE.gastos.filter(g => String(g.id) !== String(id));
+  try { await apiDelete('/gastos/' + id); } catch (_) {}
+  actualizarVistaCaja();
+}
+
 // ═══════════════════════════════ DASHBOARD ═══
 
 function updateDashboard() {
   const fechaHoy = hoy();
   const todasHoy = STATE.reservas.filter(r => r.fecha === fechaHoy);
-  const canchasActivasPredio = STATE.predioActivo === 0
-    ? STATE.canchas.map(c => c.id)
-    : STATE.canchas.filter(c => c.predioId === STATE.predioActivo).map(c => c.id);
-  const reservasHoy = todasHoy.filter(r =>
-    STATE.predioActivo === 0 || canchasActivasPredio.includes(r.canchaId)
-  );
+  const reservasHoy = todasHoy.filter(r => enPredio(r, STATE.predioActivo));
+  const ventasHoyP = STATE.ventasBuffet.filter(v => v.fecha === fechaHoy && enPredio(v, STATE.predioActivo));
   const totalCanchas = reservasHoy.reduce((s, r) => s + r.precio, 0);
-  const totalBuffet = STATE.ventasBuffet
-    .filter(v => v.fecha === fechaHoy)
-    .reduce((s, v) => s + v.total, 0);
+  const totalBuffet = ventasHoyP.reduce((s, v) => s + v.total, 0);
   const totalHoy = totalCanchas + totalBuffet;
 
   document.getElementById('stat-hoy').textContent = formatPeso(totalHoy);
@@ -2638,7 +2799,7 @@ function updateDashboard() {
     else if (r.pago === 'mercadopago') mp.mercadopago += r.precio;
     else mp.otras += r.precio;
   });
-  STATE.ventasBuffet.filter(v => v.fecha === fechaHoy).forEach(v => {
+  ventasHoyP.forEach(v => {
     if (v.pago === 'efectivo') mp.efectivo += v.total;
     else if (v.pago === 'transferencia') mp.transferencia += v.total;
     else if (v.pago === 'mercadopago') mp.mercadopago += v.total;
@@ -2652,11 +2813,12 @@ function updateDashboard() {
 
   // Próximas reservas
   const ahora = new Date();
-  const proximas = todasHoy
+  const proximas = reservasHoy
     .filter(r => r.hora > ahora.toTimeString().slice(0, 5))
     .sort((a, b) => a.hora.localeCompare(b.hora))
     .slice(0, 3);
 
+  renderPanelDueno();
   const list = document.getElementById('proximas-list');
   if (proximas.length === 0) {
     list.innerHTML = '<div class="card-body"><div class="empty" style="padding:24px"><div class="empty-icon">📅</div><div class="empty-title">Sin reservas próximas</div></div></div>';
@@ -2943,7 +3105,8 @@ async function confirmarCobroBuffet() {
     total,
     pago: STATE.currentPago,
     fecha: hoy(),
-    hora: new Date().toTimeString().slice(0, 5)
+    hora: new Date().toTimeString().slice(0, 5),
+    predioId: predioParaGuardar()
   };
 
   // Guardar en Firebase
@@ -2982,18 +3145,15 @@ async function guardarProducto() {
 function generarResumen() {
   const fechaHoy = hoy();
   const todasHoy = STATE.reservas.filter(r => r.fecha === fechaHoy);
-  const canchasActivasPredio = STATE.predioActivo === 0
-    ? STATE.canchas.map(c => c.id)
-    : STATE.canchas.filter(c => c.predioId === STATE.predioActivo).map(c => c.id);
-  const reservasHoy = todasHoy.filter(r =>
-    STATE.predioActivo === 0 || canchasActivasPredio.includes(r.canchaId)
-  );
+  const reservasHoy = todasHoy.filter(r => enPredio(r, STATE.predioActivo));
+  const ventasHoyP = STATE.ventasBuffet.filter(v => v.fecha === fechaHoy && enPredio(v, STATE.predioActivo));
+  const totalGastos = featOn('gastos') ? gastosDelDia(STATE.predioActivo).reduce((a, g) => a + g.monto, 0) : 0;
   const totalCanchas = reservasHoy.reduce((s, r) => s + r.precio, 0);
-  const totalBuffet = STATE.ventasBuffet.filter(v => v.fecha === hoy()).reduce((s, v) => s + v.total, 0);
+  const totalBuffet = ventasHoyP.reduce((s, v) => s + v.total, 0);
   const totalDia = totalCanchas + totalBuffet;
 
   const mp = { efectivo: 0, transferencia: 0, mercadopago: 0, otras: 0 };
-  [...reservasHoy, ...STATE.ventasBuffet.filter(v => v.fecha === hoy())].forEach(item => {
+  [...reservasHoy, ...ventasHoyP].forEach(item => {
     const val = item.precio || item.total;
     if (item.pago === 'efectivo') mp.efectivo += val;
     else if (item.pago === 'transferencia') mp.transferencia += val;
@@ -3003,7 +3163,9 @@ function generarResumen() {
 
   const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  return `📅 *Resumen del día — ${fecha}*
+  const ttl = STATE.predios.length > 1 ? `\n🏟️ ${STATE.predioActivo === 0 ? 'Todos los predios' : nombrePredio(STATE.predioActivo)}` : '';
+  const bloqueGastos = totalGastos > 0 ? `\n💸 Gastos: ${formatPeso(totalGastos)}\n✅ *Te queda: ${formatPeso(totalDia - totalGastos)}*` : '';
+  return `📅 *Resumen del día — ${fecha}*${ttl}
 
 ⚽ Reservas: ${reservasHoy.length}
 🏟️ Ingresos canchas: ${formatPeso(totalCanchas)}
@@ -3015,7 +3177,7 @@ function generarResumen() {
 💙 Mercado Pago: ${formatPeso(mp.mercadopago)}
 📱 Otras billeteras: ${formatPeso(mp.otras)}
 ━━━━━━━━━━━━━━
-💰 *Total: ${formatPeso(totalDia)}*`;
+💰 *Total: ${formatPeso(totalDia)}*${bloqueGastos}`;
 }
 
 function enviarResumenWA() {
@@ -3029,19 +3191,10 @@ function enviarResumenWA() {
 // ═══════════════════════════════ CONFIGURACIÓN ═══
 
 function toggleFeature(feature, value) {
+  STATE.config.features = STATE.config.features || {};
   STATE.config.features[feature] = value;
-  if (feature === 'buffet') {
-    const buffetNav = document.querySelectorAll('.nav-btn')[3];
-    if (value) {
-      buffetNav.style.display = 'flex';
-    } else {
-      buffetNav.style.display = 'none';
-      // Si está en la página de buffet, volver al dashboard
-      if (STATE.currentPage === 'buffet') {
-        showPage('dashboard', document.querySelectorAll('.nav-btn')[0]);
-      }
-    }
-  }
+  aplicarFeatures();
+  apiPost('/config', STATE.config);
   showToast(value ? 'Función activada' : 'Función desactivada');
 }
 
@@ -3049,6 +3202,7 @@ function cambiarDeporte(deporte) {
   const iconos = { futbol7: '⚽', futbol5: '⚽', futbol11: '⚽', padel: '🎾', tenis: '🎾' };
   const nombres = { futbol7: 'Fútbol 7', futbol5: 'Fútbol 5', futbol11: 'Fútbol 11', padel: 'Pádel', tenis: 'Tenis' };
   STATE.canchas.forEach(c => c.deporte = nombres[deporte]);
+  STATE.config.deporte = nombres[deporte]; apiPost('/config', STATE.config);
   renderCanchas();
   showToast(`Deporte cambiado a ${nombres[deporte]}`);
 }
@@ -3289,6 +3443,7 @@ function selectPredio(btn, cantidad) {
     }
   } else {
     STATE.predios = STATE.predios.slice(0, cantidad);
+    if (STATE.predioActivo > cantidad) STATE.predioActivo = 1;
   }
 
   // Regenerar canchas con la nueva cantidad de predios
@@ -3299,6 +3454,7 @@ function selectPredio(btn, cantidad) {
   generarCanchas(STATE.predios, canchasPorPredio, nombres[deporte], precioDia, Math.round(precioDia * 1.33));
 
   guardarConfig();
+  renderNombresPredios();
   showToast(`${cantidad} predio${cantidad > 1 ? 's' : ''} · ${canchasPorPredio} canchas c/u`);
 }
 
@@ -3319,20 +3475,21 @@ function renderSelectorPredios(containerId, incluirTodos = false) {
   el.style.display = 'flex';
   let html = '';
 
-  if (incluirTodos) {
-    const activo = STATE.predioActivo === 0;
-    html += `<div class="predio-tab ${activo ? 'todos active' : ''}" onclick="cambiarPredio(0, '${containerId}')">Todos</div>`;
-  }
-
   STATE.predios.forEach(p => {
     const activo = STATE.predioActivo === p.id;
     html += `<div class="predio-tab ${activo ? 'active' : ''}" onclick="cambiarPredio(${p.id}, '${containerId}')">${p.nombre}</div>`;
   });
 
+  if (incluirTodos) {
+    const activo = STATE.predioActivo === 0;
+    html += `<div class="predio-tab ${activo ? 'todos active' : ''}" onclick="cambiarPredio(0, '${containerId}')">${rtPlus() ? '📊 Dueño' : '🔒 Dueño'}</div>`;
+  }
+
   el.innerHTML = html;
 }
 
 function cambiarPredio(predioId, containerId) {
+  if (predioId === 0 && !rtPlus()) { rtDuenoBloqueado(); return; }
   STATE.predioActivo = predioId;
 
   // Actualizar todos los selectores
@@ -3352,6 +3509,7 @@ function cambiarPredio(predioId, containerId) {
   updateDashboard();
   renderCanchas();
   renderReservas();
+  try { actualizarVistaCaja(); renderHistorialCierres(); } catch (_) {}
 }
 
 function getCanchasFiltradas() {
@@ -3432,8 +3590,10 @@ async function ejecutarCierre() {
     timestamp: ahora.toISOString(),
     empleado: window.CURRENT_USER?.displayName || 'Empleado',
     totales,
-    reservas: STATE.reservas.filter(r => r.fecha === fechaStr),
-    ventas: STATE.ventasBuffet.filter(v => v.fecha === fechaStr),
+    predioId: STATE.predioActivo === 0 ? 0 : STATE.predioActivo,
+    reservas: STATE.reservas.filter(r => r.fecha === fechaStr && enPredio(r, STATE.predioActivo)),
+    ventas: STATE.ventasBuffet.filter(v => v.fecha === fechaStr && enPredio(v, STATE.predioActivo)),
+    gastos: featOn('gastos') ? gastosDelDia(STATE.predioActivo) : [],
     productos: STATE.productos
   };
 
@@ -3462,8 +3622,10 @@ async function ejecutarCierre() {
 
 function calcularTotalesDia() {
   const fechaStr = hoy();
-  const reservasHoy = STATE.reservas.filter(r => r.fecha === fechaStr);
-  const ventasHoy = STATE.ventasBuffet.filter(v => v.fecha === fechaStr);
+  const pid = STATE.predioActivo;
+  const reservasHoy = STATE.reservas.filter(r => r.fecha === fechaStr && enPredio(r, pid));
+  const ventasHoy = STATE.ventasBuffet.filter(v => v.fecha === fechaStr && enPredio(v, pid));
+  const gastos = featOn('gastos') ? gastosDelDia(pid).reduce((s, g) => s + g.monto, 0) : 0;
 
   const alquileres = reservasHoy.reduce((s, r) => s + r.precio, 0);
   const buffet = ventasHoy.reduce((s, v) => s + v.total, 0);
@@ -3478,7 +3640,7 @@ function calcularTotalesDia() {
     else mp.otras += val;
   });
 
-  return { alquileres, buffet, total, mp, cantReservas: reservasHoy.length };
+  return { alquileres, buffet, total, mp, cantReservas: reservasHoy.length, gastos, neto: total - gastos };
 }
 
 function actualizarVistaCaja() {
@@ -3490,10 +3652,19 @@ function actualizarVistaCaja() {
   document.getElementById('caja-mp-trans').textContent = formatPeso(t.mp.transferencia);
   document.getElementById('caja-mp-mp').textContent = formatPeso(t.mp.mercadopago);
   document.getElementById('caja-mp-otras').textContent = formatPeso(t.mp.otras);
+  const gOn = featOn('gastos');
+  ['caja-gastos-row', 'caja-neto-row'].forEach(i => { const e = document.getElementById(i); if (e) e.style.display = (gOn && t.gastos > 0) ? '' : 'none'; });
+  const eg = document.getElementById('caja-gastos-val'); if (eg) eg.textContent = '-' + formatPeso(t.gastos);
+  const en = document.getElementById('caja-neto-val'); if (en) en.textContent = formatPeso(t.neto);
+  const lg = document.getElementById('gastos-lista');
+  if (lg) {
+    const gs = gastosDelDia(STATE.predioActivo);
+    lg.innerHTML = gs.length ? gs.slice().reverse().map(g => `<div class="card-row" style="align-items:center"><div><div style="font-size:14px;font-weight:600">${(g.concepto || '').replace(/</g, '&lt;')}</div><div style="color:var(--text2);font-size:12px">${g.hora || ''}${g.proveedor ? ' · ' + g.proveedor.replace(/</g, '&lt;') : ''}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="caja-val" style="color:var(--red)">-${formatPeso(g.monto)}</span><button class="btn btn-secondary btn-sm" onclick="borrarGasto('${g.id}')" style="padding:2px 8px">✕</button></div></div>`).join('') : '<div style="color:var(--text2);font-size:13px;text-align:center;padding:10px">Todavía no cargaste gastos hoy</div>';
+  }
 }
 
 function renderHistorialCierres() {
-  const lista = STATE.historialCierres || [];
+  const lista = (STATE.historialCierres || []).filter(c => STATE.predioActivo === 0 || (c.predioId === undefined ? 1 : c.predioId) === STATE.predioActivo || c.predioId === 0);
   const el = document.getElementById('historial-cierres');
   if (!el) return;
 
@@ -3529,7 +3700,7 @@ function enviarResumenCierre(cierre) {
 
   const texto = `${esFinal ? '🔐' : '🔒'} *Cierre ${esFinal ? 'final' : 'parcial'} de caja*
 📅 ${fecha} — ${cierre.hora}
-👤 ${cierre.empleado}
+👤 ${cierre.empleado}${STATE.predios.length > 1 ? '\n🏟️ ' + (cierre.predioId ? nombrePredio(cierre.predioId) : 'Todos los predios') : ''}
 
 ⚽ Alquileres: ${formatPeso(t.alquileres)}
 🥤 Buffet: ${formatPeso(t.buffet)}
@@ -3541,7 +3712,7 @@ function enviarResumenCierre(cierre) {
 
 ━━━━━━━━━━━━━━
 💰 *Total: ${formatPeso(t.total)}*
-📋 Reservas: ${t.cantReservas}`;
+📋 Reservas: ${t.cantReservas}${t.gastos > 0 ? `\n💸 Gastos: ${formatPeso(t.gastos)}\n✅ *Te queda: ${formatPeso(t.neto)}*` : ''}`;
 
   const wa = STATE.config.wa || '';
   const url = `https://wa.me/${wa.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
@@ -3713,6 +3884,8 @@ window.addEventListener('load', () => {
       } else {
         ru.set(base, { merge: true }).catch(function () {});
       }
+      window.RT_PLUS = rd.panelDueno === true;
+      try { refrescarSelectoresPredios(); updateDashboard(); } catch (_) {}
       if (!rtSoyAdmin(user) && dm) {
         var dias = Math.ceil((dm - Date.now()) / 86400000);
         if (dias <= 0) rtDemoVencida(); else rtDemoCartel(dias);
@@ -3735,7 +3908,8 @@ window.addEventListener('load', () => {
         h += '<div style="border:1px solid #4443;border-radius:10px;padding:8px;margin-bottom:6px"><div style="font-weight:600;word-break:break-all">' + em + '</div><div style="color:' + col + ';margin:2px 0 6px">' + est + '</div>'
           + '<button onclick="rtAdmSet(\'' + d.id + '\',\'cliente\')" style="padding:6px 10px;border-radius:8px;border:1px solid #27ae60;background:#27ae6022;color:#27ae60;margin-right:4px">✅ Pasar a cliente</button>'
           + '<button onclick="rtAdmSet(\'' + d.id + '\',7)" style="padding:6px 10px;border-radius:8px;border:1px solid #2563eb;background:#2563eb22;color:#60a5fa;margin-right:4px">+7 días</button>'
-          + '<button onclick="rtAdmSet(\'' + d.id + '\',30)" style="padding:6px 10px;border-radius:8px;border:1px solid #2563eb;background:#2563eb22;color:#60a5fa">+30 días</button></div>';
+          + '<button onclick="rtAdmSet(\'' + d.id + '\',30)" style="padding:6px 10px;border-radius:8px;border:1px solid #2563eb;background:#2563eb22;color:#60a5fa">+30 días</button>'
+          + '<div style="margin-top:6px"><button onclick="rtAdmPlus(\'' + d.id + '\',' + (u.panelDueno === true ? 'false' : 'true') + ')" style="padding:6px 10px;border-radius:8px;border:1px solid #f5a623;background:#f5a62322;color:#f5a623">' + (u.panelDueno === true ? '⭐ Panel dueño ACTIVO · quitar' : '⭐ Activar Panel dueño') + '</button></div></div>';
       });
       cont.innerHTML = h || 'No hay clientes registrados todavía.';
     } catch (e) { cont.textContent = 'No se pudo cargar la lista.'; }
@@ -3748,6 +3922,10 @@ window.addEventListener('load', () => {
         await ref.update({ demoHasta: firebase.firestore.Timestamp.fromMillis(base + acc * 86400000) }); showToast('Prueba extendida ' + acc + ' días'); }
       rtAdmClientes();
     } catch (e) { showToast('No se pudo actualizar'); }
+  };
+  window.rtAdmPlus = async function (uid, on) {
+    try { await dbPelotear.collection('usuarios').doc(uid).update({ panelDueno: on }); showToast(on ? 'Panel del dueño activado' : 'Panel del dueño quitado'); rtAdmClientes(); }
+    catch (e) { showToast('No se pudo actualizar'); }
   };
   window.rtAdmClientes = rtAdmClientes;
   try { var _ub = localStorage.getItem('pelotear-ultimo-backup'); if (_ub) setTimeout(function () { var e = document.getElementById('ultimoBackup'); if (e) e.textContent = _ub; }, 500); } catch (_) {}
@@ -3798,10 +3976,11 @@ window.addEventListener('load', () => {
   function _bkHoyP() { return hoy(); }
   async function _bkArmar() {
     var r = _pRef(); var out = { app: 'PeloteAR', ver: '2.0', generadoEn: new Date().toISOString(), config: STATE.config, canchas: STATE.canchas, predios: STATE.predios, productos: STATE.productos, historialCierres: STATE.historialCierres || [] };
-    out.reservas = []; out.ventas = [];
+    out.reservas = []; out.ventas = []; out.gastos = [];
     if (r) {
       var a = await r.collection('reservas').get(); out.reservas = a.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
       var v = await r.collection('ventas').get(); out.ventas = v.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
+      var g = await r.collection('gastos').get(); out.gastos = g.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
     }
     return out;
   }
@@ -3824,6 +4003,7 @@ window.addEventListener('load', () => {
       ops.push([r.collection('datos').doc('config'), bk.config || {}]); ops.push([r.collection('datos').doc('productos'), { lista: bk.productos || [] }]);
       (bk.reservas || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('reservas').doc(id), o]); });
       (bk.ventas || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('ventas').doc(id), o]); });
+      (bk.gastos || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('gastos').doc(id), o]); });
       for (var i = 0; i < ops.length; i += 400) { var b = dbPelotear.batch(); ops.slice(i, i + 400).forEach(function (o) { b.set(o[0], _pLimpio(o[1]), { merge: true }); }); await b.commit(); }
       showToast('Backup restaurado (' + ops.length + ' registros). Recargando…', 'green'); setTimeout(function () { location.reload(); }, 1500);
     } catch (e) { _pErr('restaurarBackup', e); showToast('No se pudo restaurar el backup'); }
