@@ -2614,9 +2614,30 @@ window.addEventListener('load', () => {
 (function () {
   const Q = new URLSearchParams(location.search);
   if (Q.get('muestra') !== '1') return;
-  const K = 'pelotear_muestra_datos', VISTA = Q.get('vista') || 'dashboard';
+  const K = 'pelotear_muestra_v2', VISTA = Q.get('vista') || 'dashboard';
   const CAMPOS = ['canchas', 'reservas', 'productos', 'ventasBuffet'];
+  /* Dos predios para mostrar el cambio de sucursal: el dueño ve todo, el encargado solo su predio (?predio=N) */
+  const PREDIOS = [{ id: 1, nombre: 'Predio Norte' }, { id: 2, nombre: 'Predio Sur' }];
+  const PRED = VISTA === 'dashboard' ? 0 : (Number(Q.get('predio')) || 1);
+  const nomPred = id => (PREDIOS.find(p => p.id === id) || PREDIOS[0]).nombre;
+  const predCancha = id => { const c = STATE.canchas.find(c => c.id === id); return c ? (c.predioId || 1) : 1; };
   let bc = null;
+  function sembrar() {
+    STATE.canchas.forEach(c => { c.predioId = 1; });
+    STATE.canchas.push(
+      { id: 3, nombre: 'Cancha 3', deporte: 'Fútbol 5', predioId: 2, precioDia: 12000, precioNoche: 16000, estado: 'libre' },
+      { id: 4, nombre: 'Cancha 4', deporte: 'Pádel', predioId: 2, precioDia: 10000, precioNoche: 14000, estado: 'libre' });
+    const d = hoy();
+    STATE.reservas.push(
+      { id: 21, canchaId: 3, nombre: 'Nico y amigos', tel: '1122334455', fecha: d, hora: '10:00', duracion: 60, precio: 12000, pago: 'efectivo', estado: 'confirmada' },
+      { id: 22, canchaId: 4, nombre: 'Laura Sosa', tel: '1133445566', fecha: d, hora: '12:00', duracion: 90, precio: 15000, pago: 'mercadopago', estado: 'confirmada' },
+      { id: 23, canchaId: 3, nombre: 'Equipo Sur', tel: '1144556677', fecha: d, hora: '19:30', duracion: 60, precio: 16000, pago: 'transferencia', estado: 'confirmada' },
+      { id: 24, canchaId: 4, nombre: 'Martín Ríos', tel: '1155667788', fecha: d, hora: '21:00', duracion: 60, precio: 14000, pago: 'efectivo', estado: 'confirmada' });
+    STATE.ventasBuffet.forEach(v => { v.predioId = 1; });
+    STATE.ventasBuffet.push(
+      { id: 201, items: {}, total: 2600, pago: 'efectivo', fecha: d, hora: '10:40', predioId: 2 },
+      { id: 202, items: {}, total: 1900, pago: 'mercadopago', fecha: d, hora: '13:15', predioId: 2 });
+  }
   function leer() {
     try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (!d || d.dia !== hoy()) return false;
       CAMPOS.forEach(c => { if (Array.isArray(d[c])) STATE[c] = d[c]; }); return true; } catch (e) { return false; }
@@ -2625,6 +2646,35 @@ window.addEventListener('load', () => {
     try { const d = { dia: hoy() }; CAMPOS.forEach(c => { d[c] = STATE[c]; }); const j = JSON.stringify(d);
       if (localStorage.getItem(K) !== j) { localStorage.setItem(K, j); if (bc) bc.postMessage(1); } } catch (e) {}
   }
+  /* el encargado trabaja con las canchas, reservas y ventas de su predio */
+  function conPredio(fn, args) {
+    if (!PRED) return fn.apply(this, args);
+    const c = STATE.canchas, r = STATE.reservas, v = STATE.ventasBuffet;
+    const ids = c.filter(x => (x.predioId || 1) === PRED).map(x => x.id);
+    STATE.canchas = c.filter(x => ids.includes(x.id)); STATE.reservas = r.filter(x => ids.includes(x.canchaId));
+    STATE.ventasBuffet = v.filter(x => (x.predioId || 1) === PRED);
+    try { return fn.apply(this, args); } finally { STATE.canchas = c; STATE.reservas = r; STATE.ventasBuffet = v; }
+  }
+  ['renderCanchas', 'renderReservas'].forEach(n => { const f = window[n]; window[n] = function () { return conPredio(f, arguments); }; });
+  const uD = updateDashboard;
+  window.updateDashboard = function () { conPredio(uD, arguments); if (!PRED) panelPredios(); };
+  function panelPredios() {
+    const pg = document.getElementById('page-dashboard'); if (!pg) return;
+    let box = document.getElementById('dash-predios');
+    if (!box) { box = document.createElement('div'); box.id = 'dash-predios'; box.style.margin = '0 16px 14px'; pg.insertBefore(box, pg.children[1] || null); }
+    const d = hoy();
+    box.innerHTML = '<div class="card"><div class="card-body"><div style="color:var(--text2);font-size:13px;margin-bottom:8px">📊 Hoy por predio</div>' +
+      PREDIOS.map(p => {
+        const rs = STATE.reservas.filter(r => r.fecha === d && predCancha(r.canchaId) === p.id);
+        const tot = rs.reduce((a, r) => a + r.precio, 0) + STATE.ventasBuffet.filter(v => v.fecha === d && (v.predioId || 1) === p.id).reduce((a, v) => a + v.total, 0);
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><div><b>🏟️ ${p.nombre}</b><div style="color:var(--text2);font-size:12px">${rs.length} reserva${rs.length !== 1 ? 's' : ''}</div></div><div style="font-weight:700;color:var(--green)">${formatPeso(tot)}</div></div>`;
+      }).join('') + '</div></div>';
+  }
+  function opcionesCanchas() {
+    const sel = document.getElementById('res-cancha'); if (!sel) return;
+    const cs = STATE.canchas.filter(c => !PRED || (c.predioId || 1) === PRED);
+    sel.innerHTML = cs.map(c => `<option>${c.nombre} — ${c.deporte}${PRED ? '' : ' · ' + nomPred(c.predioId || 1)}</option>`).join('');
+  }
   function pintar() {
     STATE.canchas.forEach(c => { c.estado = estadoCanchaDemo(c.id, STATE.reservas); });
     try { updateDashboard(); renderCanchas(); renderReservas(); renderProductos(); } catch (e) {}
@@ -2632,15 +2682,23 @@ window.addEventListener('load', () => {
   function aviso(txt) { try { if (parent !== window) parent.postMessage({ rtMuestra: true, tipo: 'marca', txt, vista: VISTA }, location.origin); } catch (e) {} }
   try { bc = new BroadcastChannel(K); bc.onmessage = () => { if (leer()) pintar(); }; } catch (e) {}
   window.addEventListener('storage', e => { if (e.key === K && leer()) pintar(); });
+  if (!leer()) { sembrar(); guardar(); }
   /* entra directo, sin la pantalla de ingreso de la demo */
   try { document.getElementById('loginScreen').style.display = 'none'; document.getElementById('app').style.display = 'block'; initApp(); } catch (e) {}
-  if (leer()) pintar(); else guardar();
+  pintar();
+  const aR = abrirReserva;
+  window.abrirReserva = function () { opcionesCanchas(); return aR.apply(this, arguments); };
   const gR = guardarReserva;
-  window.guardarReserva = async function () { const n = STATE.reservas.length; await gR.apply(this, arguments);
-    if (STATE.reservas.length > n) { guardar(); const r = STATE.reservas[STATE.reservas.length - 1]; aviso('Reserva ' + r.hora + ' · ' + r.nombre); } };
+  window.guardarReserva = async function () {
+    const n = STATE.reservas.length, c = STATE.canchas;
+    if (PRED) STATE.canchas = c.filter(x => (x.predioId || 1) === PRED);   /* el índice del selector es de las canchas del predio */
+    try { await gR.apply(this, arguments); } finally { STATE.canchas = c; }
+    if (STATE.reservas.length > n) { pintar(); guardar(); const r = STATE.reservas[STATE.reservas.length - 1];
+      aviso('Reserva ' + r.hora + ' · ' + r.nombre + ' · ' + nomPred(predCancha(r.canchaId))); } };
   const gC = confirmarCobroBuffet;
   window.confirmarCobroBuffet = async function () { const n = STATE.ventasBuffet.length; await gC.apply(this, arguments);
-    if (STATE.ventasBuffet.length > n) { guardar(); aviso('Buffet ' + formatPeso(STATE.ventasBuffet[STATE.ventasBuffet.length - 1].total)); } };
+    if (STATE.ventasBuffet.length > n) { const v = STATE.ventasBuffet[STATE.ventasBuffet.length - 1]; v.predioId = PRED || 1;
+      pintar(); guardar(); aviso('Buffet ' + formatPeso(v.total) + ' · ' + nomPred(v.predioId)); } };
   const idx = { dashboard: 0, canchas: 1, reservas: 2, buffet: 3 }[VISTA];
   setTimeout(() => { if (idx != null) showPage(VISTA, document.querySelectorAll('.nav-btn')[idx]); }, 300);
 })();
