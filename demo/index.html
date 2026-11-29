@@ -2607,6 +2607,43 @@ window.addEventListener('load', () => {
   const fechaInput = document.getElementById('res-fecha');
   if (fechaInput) fechaInput.value = hoy();
 });
+
+/* ═══════════════════════════════ MUESTRARIO (pantalla doble) ═══
+   muestrario.html (en la raíz) abre esta demo dos veces: ?muestra=1&vista=dashboard (dueño) y &vista=reservas (encargado).
+   Las dos pantallas comparten los datos del día en este navegador y se actualizan al instante. Sin ?muestra=1 no cambia nada. */
+(function () {
+  const Q = new URLSearchParams(location.search);
+  if (Q.get('muestra') !== '1') return;
+  const K = 'pelotear_muestra_datos', VISTA = Q.get('vista') || 'dashboard';
+  const CAMPOS = ['canchas', 'reservas', 'productos', 'ventasBuffet'];
+  let bc = null;
+  function leer() {
+    try { const d = JSON.parse(localStorage.getItem(K) || 'null'); if (!d || d.dia !== hoy()) return false;
+      CAMPOS.forEach(c => { if (Array.isArray(d[c])) STATE[c] = d[c]; }); return true; } catch (e) { return false; }
+  }
+  function guardar() {
+    try { const d = { dia: hoy() }; CAMPOS.forEach(c => { d[c] = STATE[c]; }); const j = JSON.stringify(d);
+      if (localStorage.getItem(K) !== j) { localStorage.setItem(K, j); if (bc) bc.postMessage(1); } } catch (e) {}
+  }
+  function pintar() {
+    STATE.canchas.forEach(c => { c.estado = estadoCanchaDemo(c.id, STATE.reservas); });
+    try { updateDashboard(); renderCanchas(); renderReservas(); renderProductos(); } catch (e) {}
+  }
+  function aviso(txt) { try { if (parent !== window) parent.postMessage({ rtMuestra: true, tipo: 'marca', txt, vista: VISTA }, location.origin); } catch (e) {} }
+  try { bc = new BroadcastChannel(K); bc.onmessage = () => { if (leer()) pintar(); }; } catch (e) {}
+  window.addEventListener('storage', e => { if (e.key === K && leer()) pintar(); });
+  /* entra directo, sin la pantalla de ingreso de la demo */
+  try { document.getElementById('loginScreen').style.display = 'none'; document.getElementById('app').style.display = 'block'; initApp(); } catch (e) {}
+  if (leer()) pintar(); else guardar();
+  const gR = guardarReserva;
+  window.guardarReserva = async function () { const n = STATE.reservas.length; await gR.apply(this, arguments);
+    if (STATE.reservas.length > n) { guardar(); const r = STATE.reservas[STATE.reservas.length - 1]; aviso('Reserva ' + r.hora + ' · ' + r.nombre); } };
+  const gC = confirmarCobroBuffet;
+  window.confirmarCobroBuffet = async function () { const n = STATE.ventasBuffet.length; await gC.apply(this, arguments);
+    if (STATE.ventasBuffet.length > n) { guardar(); aviso('Buffet ' + formatPeso(STATE.ventasBuffet[STATE.ventasBuffet.length - 1].total)); } };
+  const idx = { dashboard: 0, canchas: 1, reservas: 2, buffet: 3 }[VISTA];
+  setTimeout(() => { if (idx != null) showPage(VISTA, document.querySelectorAll('.nav-btn')[idx]); }, 300);
+})();
 </script>
 </body>
 </html>
