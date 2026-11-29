@@ -1107,6 +1107,8 @@ body {
   white-space: pre-wrap;
 }
 </style>
+<script>/* Muestrario y acceso desde vendedores (?muestra=1 o ?vend=1): sin carteles de demo ni de prueba, que ensucian la vista */
+(function(){try{var q=new URLSearchParams(location.search);if(q.get('muestra')==='1'||q.get('vend')==='1')sessionStorage.setItem('rt_limpio','1');if(sessionStorage.getItem('rt_limpio')!=='1')return;window.RT_LIMPIO=true;var s=document.createElement('style');s.textContent='#rtBannerDemo{display:none!important}';document.head.appendChild(s);}catch(e){}})();</script>
 </head>
 <body>
 
@@ -1799,7 +1801,7 @@ body {
 </div>
 
 <!-- BANNER DEMO -->
-<div style="position:fixed;top:60px;left:0;right:0;background:rgba(245,166,35,0.15);border-bottom:1px solid rgba(245,166,35,0.3);padding:6px 16px;text-align:center;font-size:12px;color:#F5A623;font-weight:600;z-index:99;letter-spacing:0.02em">
+<div id="rtBannerDemo" style="position:fixed;top:60px;left:0;right:0;background:rgba(245,166,35,0.15);border-bottom:1px solid rgba(245,166,35,0.3);padding:6px 16px;text-align:center;font-size:12px;color:#F5A623;font-weight:600;z-index:99;letter-spacing:0.02em">
   ⚡ MODO DEMO — Los datos no se guardan
 </div>
 
@@ -2701,6 +2703,11 @@ window.addEventListener('load', () => {
       pintar(); guardar(); aviso('Buffet ' + formatPeso(v.total) + ' · ' + nomPred(v.predioId)); } };
   const idx = { dashboard: 0, canchas: 1, reservas: 2, buffet: 3 }[VISTA];
   setTimeout(() => { if (idx != null) showPage(VISTA, document.querySelectorAll('.nav-btn')[idx]); }, 300);
+  /* el encargado no ve el dashboard ni la configuración del dueño */
+  if (PRED) {
+    const nb = document.querySelectorAll('.nav-btn'); [0, 4].forEach(i => { if (nb[i]) nb[i].style.display = 'none'; });
+    const sp = showPage; window.showPage = function (id, btn) { if (id === 'dashboard' || id === 'mas') { id = 'reservas'; btn = nb[2]; } return sp.call(this, id, btn); };
+  }
 })();
 </script>
 </body>
