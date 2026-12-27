@@ -1,8 +1,9 @@
 <!--
   ARCHIVO: index.html (PeloteAR)
-  VERSIÓN: v2.7
-  FECHA: 14/11/2026
+  VERSIÓN: v2.8
+  FECHA: 27/12/2026
   CHANGELOG:
+  v2.8 — DISEÑO BASE RAVENTECHS en verde lima: Archivo + Atkinson, botones tecla, tarjetas planas, sello, claro/oscuro según el teléfono. Solo aspecto: no toca datos, reglas ni Firebase.
   - v2.7 (14/11/2026): 'Últimos 7 días' real (reservas+ventas de los 6 días previos + hoy, por predio) y '% vs ayer' real; antes era hoy x 3,2 (estimado).
   - v2.6 (14/11/2026): ESTÁNDAR SUCURSALES + PLUS. Los predios ahora se guardan (antes se perdían al recargar), se pueden nombrar, y cada predio tiene su propia caja, resumen, cierres y ventas de buffet. «Todos» pasa a ser el Plus «Panel del dueño» (candado + WhatsApp sin Plus; panel con total y detalle por predio con Plus; lo activa el admin con un botón). Módulo nuevo de Gastos (versión Full) con «Te queda» en Caja y en el resumen. Los módulos Buffet y Gastos se pueden apagar (versión Base) y se recuerdan al recargar. Datos existentes sin cambios: lo anterior queda como Predio 1.
   PENDIENTE:
@@ -16,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Complejo Los Pinos</title>
-<meta name="theme-color" content="#27AE60">
+<meta name="theme-color" content="#12161D">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PeloteAR">
@@ -1522,6 +1523,85 @@ var __rtPWA = (function() {
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
 })();
 </script>
+<!-- ══ DISEÑO BASE RAVENTECHS (27/12/2026) · solo aspecto ══ -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script>
+/* Tema: claro/oscuro sigue al teléfono; si la persona toca el botón de Tema, se recuerda su elección. Solo guarda la preferencia de tema. */
+(function(){
+  var K='pelotear-tema',F='rt-tema-a-mano',mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  function meta(t){var c=t==='dark'?'#12161D':'#EEF1F5',m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute('content',c);}
+  function quiere(){return ls(F)==='mano'?(ls(K)||'dark'):(mq&&!mq.matches?'light':'dark');}
+  function aplicar(t){document.documentElement.setAttribute('data-rt-tema',t);if(document.body)document.body.classList.toggle('light-mode',t==='light');meta(t);}
+  aplicar(quiere());
+  document.addEventListener('DOMContentLoaded',function(){aplicar(quiere());});
+  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('button[onclick*="light-mode"]');if(!b)return;setTimeout(function(){var t=document.body.classList.contains('light-mode')?'light':'dark';ls(F,'mano');ls(K,t);document.documentElement.setAttribute('data-rt-tema',t);meta(t);},0);},true);
+  function cambio(){if(ls(F)==='mano')return;aplicar(mq.matches?'dark':'light');}
+  if(mq){if(mq.addEventListener)mq.addEventListener('change',cambio);else if(mq.addListener)mq.addListener(cambio);}
+})();
+</script>
+<style id="raventechs-base">
+@font-face{font-family:"RT Cifras";src:url("fuentes/rt-cifras.woff2") format("woff2");font-display:swap;unicode-range:U+0030-0039,U+002C,U+002E,U+0024,U+0025,U+003A}
+body{
+  --acc:#A6D93A;--on-acc:#1A2600;--acc-d:rgba(166,217,58,.14);
+  --bg:#12161D;--surf1:#1B212B;--surf2:#252C38;--surf3:#333C4A;--border:#333C4A;--border2:#3E4858;
+  --text:#EDF0F5;--text2:#9AA3B2;--text3:#7A8494;--shadow:none;
+  --rt-titulo:"Archivo","Atkinson Hyperlegible",system-ui,sans-serif;--rt-cifras:"RT Cifras","Archivo",system-ui,sans-serif;
+}
+body.light-mode{
+  --acc:#4F7A0A;--on-acc:#FFFFFF;--acc-d:rgba(79,122,10,.12);
+  --bg:#EEF1F5;--surf1:#FFFFFF;--surf2:#E3E8EF;--surf3:#C9D1DD;--border:#C9D1DD;--border2:#B7C1CF;
+  --text:#141A23;--text2:#566173;--text3:#6B7586;--green:#1E8550;--green-d:rgba(30,133,80,.12);
+  --red:#C0392B;--amber:#A8650A;--blue:#2A5BDB;
+}
+body,input,button,select,textarea,.btn,.btn-google,.form-input,.form-select{font-family:"Atkinson Hyperlegible",system-ui,sans-serif!important}
+.login-title,.page-title,.modal-title,.topbar-brand,.section-title,.cancha-nombre,.confirm-title,.empty-title{font-family:var(--rt-titulo)!important;font-stretch:112%;letter-spacing:-.01em!important}
+.stat-value,.caja-val,.reserva-precio,.producto-precio,.cancha-hora,.topbar-time,.pkg-num,.cp-num,.pkg-precio,.cp-precio,.qty-num{font-family:var(--rt-cifras)!important;font-stretch:112%;font-variant-numeric:tabular-nums}
+/* Barras */
+.topbar{background:#141A23!important;border-bottom:1px solid #2A313D!important;box-shadow:none!important}
+.topbar .topbar-brand{color:#EDF0F5!important}
+.topbar-brand span{color:#A6D93A!important}
+.topbar-time{color:#9AA3B2!important}
+body:not(.light-mode) .topbar{background:#0C0F14!important}
+.avatar{background:#A6D93A!important;color:#1A2600!important}
+.bottom-nav{background:var(--surf1)!important;border-top:1px solid var(--border)!important;box-shadow:none!important}
+.nav-btn.active .nav-label{color:var(--acc)!important}
+.nav-btn.active{background:var(--acc-d)!important}
+/* Superficies planas */
+.card,.stat-card,.modal{background:var(--surf1)!important;border:1px solid var(--border)!important;box-shadow:none!important}
+.modal{border-bottom:none!important}
+.cancha-card{box-shadow:none!important}
+.cancha-card.libre{background:color-mix(in srgb,var(--green) 12%,var(--surf1))!important}
+.cancha-card.ocupada{background:color-mix(in srgb,var(--red) 12%,var(--surf1))!important}
+.cancha-card.proxima{background:color-mix(in srgb,var(--amber) 14%,var(--surf1))!important}
+/* Teclas */
+.btn{transition:transform .08s,box-shadow .08s!important}
+.btn:hover{transform:none!important}
+.btn-primary{background:var(--acc)!important;color:var(--on-acc)!important;border:1.5px solid color-mix(in srgb,var(--acc) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 55%,#000)!important;font-weight:700!important}
+.btn-secondary{background:var(--surf1)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:0 3px 0 var(--border)!important}
+.btn-danger{box-shadow:0 3px 0 color-mix(in srgb,var(--red) 45%,transparent)!important}
+.btn-wa{background:#25A35A!important;color:#fff!important;border:1.5px solid #1B7A43!important;box-shadow:0 3px 0 #145C32!important}
+.btn-primary:active,.btn-secondary:active,.btn-danger:active,.btn-wa:active{transform:translateY(2px)!important;box-shadow:0 1px 0 var(--border)!important}
+.btn-google{background:#fff!important;color:#141A23!important;border:1px solid #C9D1DD!important;box-shadow:0 3px 0 #C9D1DD!important;transition:transform .08s,box-shadow .08s!important}
+.btn-google:active{transform:translateY(2px)!important;box-shadow:0 1px 0 #C9D1DD!important}
+.fab{background:var(--acc)!important;color:var(--on-acc)!important;border:1.5px solid color-mix(in srgb,var(--acc) 72%,#000)!important;box-shadow:0 4px 0 color-mix(in srgb,var(--acc) 55%,#000)!important}
+.fab:active{transform:translateY(2px)!important}
+.pin-key,.qty-btn,.pago-btn{box-shadow:0 3px 0 var(--border)!important}
+.pin-key:active,.qty-btn:active{transform:translateY(2px)}
+/* Acento */
+.form-input:focus,.form-select:focus{border-color:var(--acc)!important}
+.predio-tab.active,.pago-btn.active,.predio-pkg.active,.canchas-pkg.active{background:var(--acc-d)!important;border-color:var(--acc)!important;color:var(--text)!important}
+.pago-btn.active .pago-label,.predio-pkg.active .pkg-num,.predio-pkg.active .pkg-label,.canchas-pkg.active .cp-num{color:var(--acc)!important}
+.panel-badge{color:var(--acc)!important;background:var(--acc-d)!important;border-color:var(--acc)!important}
+body.light-mode .resumen-preview{background:#F2FBF5;color:#14532D}
+/* Entrada */
+.login-screen{background:var(--bg)!important}
+.login-form{background:var(--surf1);border:1px solid var(--border);border-radius:16px;padding:24px 22px}
+.login-form::after{content:"Hecho por RavenTechs";display:block;margin:20px auto 0;padding-left:22px;width:max-content;font:600 13px/18px var(--rt-titulo);font-stretch:112%;color:var(--text2);background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E")}
+:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+</style>
 </head>
 <body>
 
